@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rain Bird</title>
+<style>
+  :root { --ink:#1b2a2f; --muted:#5d6f75; --line:#d5dde0; --bg:#f3f6f7; --card:#fff; --blue:#1769aa; --red:#c62828; --green:#2e7d32; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.4 system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:14px 14px 40px; }
+  h1 { font-size:1.35rem; margin:4px 0 10px; }
+  h2 { font-size:1.05rem; margin:22px 0 8px; }
+  .banner { padding:12px 14px; border-radius:10px; font-weight:600; background:#e8f0f3; }
+  .banner.on { background:#e3f4e6; color:var(--green); }
+  .stop { display:block; width:100%; margin:12px 0; padding:18px; font-size:1.2rem; font-weight:700; color:#fff;
+          background:var(--red); border:0; border-radius:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:10px 0; }
+  .zone { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:600; }
+  .pill { font-size:.8rem; padding:2px 10px; border-radius:99px; background:#e8f0f3; color:var(--muted); }
+  .pill.on { background:var(--green); color:#fff; }
+  .mins { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .mins button { padding:12px 0; font-size:1rem; color:var(--blue); background:#fff; border:1px solid var(--blue); border-radius:10px; }
+  button:disabled { opacity:.45; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .note { color:var(--muted); font-size:.9rem; margin:6px 0; }
+  .day { font-weight:700; margin-top:10px; }
+  .item { margin:2px 0 2px 14px; }
+  .item.done { color:var(--muted); text-decoration:line-through; }
+  .foot { color:var(--muted); font-size:.85rem; margin-top:22px; }
+  .err { color:var(--red); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Rain Bird</h1>
+  <div id="banner" class="banner">Loading…</div>
+  <button id="stop" class="stop">STOP ALL WATERING</button>
+  <div id="msg" class="err"></div>
+  <h2>Water now</h2>
+  <div id="zones"></div>
+  <h2>Schedule</h2>
+  <div class="note" id="pnote"></div>
+  <div class="card"><table id="programs"></table></div>
+  <h2>Coming up</h2>
+  <div class="card" id="upcoming"></div>
+  <div class="foot" id="foot"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const MINUTES = [5, 10, 20, 30, 60];
+let busy = false, built = false, names = [];
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+
+async function post(path, body) {
+  const r = await fetch('/api/rainbird_page/' + path, { method: 'POST', body: JSON.stringify(body || {}),
+    headers: { 'X-Rainbird-Page': '1', 'Content-Type': 'application/json' } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || 'failed');
+}
+
+async function act(fn) {
+  if (busy) return;
+  busy = true; $('msg').textContent = '';
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try { await fn(); await new Promise(r => setTimeout(r, 2500)); }
+  catch (e) { $('msg').textContent = e.message; }
+  busy = false; document.querySelectorAll('button').forEach(b => b.disabled = false);
+  load();
+}
+
+function buildZones(zones) {
+  const box = $('zones'); box.textContent = '';
+  zones.forEach((z, i) => {
+    const card = el('div', undefined, 'card');
+    const head = el('div', undefined, 'zone');
+    head.append(el('span', z.name), el('span', '', 'pill'));
+    head.lastChild.id = 'pill' + i;
+    const mins = el('div', undefined, 'mins');
+    MINUTES.forEach(m => {
+      const b = el('button', m + ' min');
+      b.onclick = () => { if (confirm('Water ' + z.name + ' for ' + m + ' minutes?\n\nThis cuts short anything already watering.')) act(() => post('water', { zone: i, minutes: m })); };
+      mins.append(b);
+    });
+    card.append(head, mins); box.append(card);
+  });
+  built = true;
+}
+
+function render(d) {
+  $('title').textContent = d.title;
+  document.title = d.title;
+  if (!built || names.join() !== d.zones.map(z => z.name).join()) { names = d.zones.map(z => z.name); buildZones(d.zones); }
+  const running = d.zones.filter(z => z.on).map(z => z.name);
+  const b = $('banner');
+  b.className = 'banner' + (running.length ? ' on' : '');
+  let text = running.length ? 'Watering now: ' + running.join(', ') : 'Nothing watering';
+  if (d.rain_delay) text += ' · rain delay ' + d.rain_delay + ' d';
+  if (d.raining) text += ' · rain sensor wet';
+  b.textContent = text;
+  d.zones.forEach((z, i) => { const p = $('pill' + i); p.textContent = !z.known ? 'unavailable' : z.on ? 'on - watering' : 'currently off'; p.className = 'pill' + (z.on ? ' on' : ''); });
+  $('pnote').textContent = d.programs_note;
+  const t = $('programs'); t.textContent = '';
+  const head = el('tr'); ['Zone', 'Days', 'Start', 'Run', 'Program'].forEach(h => head.append(el('th', h))); t.append(head);
+  d.programs.forEach(p => { const tr = el('tr'); [p.zone, p.days, p.start, p.run, p.program || ''].forEach(v => tr.append(el('td', v))); t.append(tr); });
+  const u = $('upcoming'); u.textContent = '';
+  if (!d.upcoming.length) u.append(el('div', 'Not available (this controller does not share its programs with Home Assistant).', 'note'));
+  d.upcoming.forEach(day => {
+    u.append(el('div', day.day, 'day'));
+    if (!day.items.length) u.append(el('div', 'nothing', 'item'));
+    day.items.forEach(i => u.append(el('div', i.time + ' · ' + i.zone + ' · ' + i.len + (i.done ? ' (done)' : ''), 'item' + (i.done ? ' done' : ''))));
+  });
+  $('foot').textContent = 'Updated ' + d.updated + '. Programs are changed in the Rain Bird app.';
+}
+
+async function load() {
+  try {
+    const r = await fetch('/api/rainbird_page/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    render(await r.json());
+  } catch (e) { $('banner').textContent = 'Cannot reach the Rain Bird page service. Retrying…'; $('banner').className = 'banner'; }
+}
+
+$('stop').onclick = () => act(() => post('stop'));
+load();
+setInterval(() => { if (!document.hidden && !busy) load(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Rain Bird Page",
+        "description": "Adds a simple page for starting and stopping your Rain Bird zones, with no login, for your home network only. It is served at /rainbird on this Home Assistant. Anyone on your home network can use it.",
+        "data": {
+          "title": "Page title"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Rain Bird Page is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "title": "Page title"
+        }
+      }
+    }
+  }
+}

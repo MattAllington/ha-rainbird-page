@@ -1,0 +1,13 @@
+{
+  "domain": "rainbird_page",
+  "name": "Rain Bird Page",
+  "codeowners": ["@MattAllington"],
+  "config_flow": true,
+  "dependencies": ["http", "rainbird"],
+  "documentation": "https://github.com/MattAllington/ha-rainbird-page",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/MattAllington/ha-rainbird-page/issues",
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

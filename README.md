@@ -82,7 +82,7 @@ The tests run a real Home Assistant test instance. The schedule maths is in `cus
 
 ## Status
 
-Based on a page the author has run at home on two Rain Bird controllers (an ESP-Me and an ST8x-WiFi2). This integration version is new. It is tested in Home Assistant's own test harness (starting and stopping call the Rain Bird integration's services). A real start and stop on a live controller from this version has not been confirmed yet. Please open an issue if something doesn't work on your setup.
+Based on a page the author has run at home on two Rain Bird controllers (an ESP-Me and an ST8x-WiFi2). This integration was installed through the Marketplace on a real Home Assistant (2026.12.2) with an ESP-Me controller. Zones and programs were read correctly, the home-network-only guard refused a request arriving through Nabu Casa, and starting and stopping a zone worked on the real controller. It is also tested in Home Assistant's own test harness. It is new, so please open an issue if something doesn't work on your setup.
 
 ## Licence
 

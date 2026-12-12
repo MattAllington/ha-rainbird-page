@@ -119,7 +119,7 @@ async def test_proxied_request_is_refused(hass, hass_client_no_auth, setup):
 
 @pytest.mark.parametrize("addr,expected", [
     ("127.0.0.1", True), ("::1", True), ("192.168.1.50", True), ("10.0.0.7", True), ("172.20.0.3", True),
-    ("100.87.49.119", True), ("169.254.1.1", True), ("::ffff:192.168.1.5", True),
+    ("100.101.102.103", True), ("169.254.1.1", True), ("::ffff:192.168.1.5", True),
     ("8.8.8.8", False), ("203.0.113.9", False), ("::ffff:8.8.8.8", False), ("2001:db8::1", False), ("", False), ("junk", False)])
 def test_is_local_request(hass, addr, expected):
     request = SimpleNamespace(headers={}, remote=addr)

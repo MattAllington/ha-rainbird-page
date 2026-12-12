@@ -2,6 +2,9 @@
 
 **One simple page to water your garden from any phone, tablet or wall screen at home. No app to wait for, no login, and nothing extra to install besides this.**
 
+
+<p align="center"><img src="docs/screenshot.png" alt="The Rain Bird Page: a stop button, start buttons for each zone, and the schedule" width="380"></p>
+
 ## The problem
 
 The Rain Bird app is very slow to open. Every time you open it, it first downloads and syncs the current settings to your device. That can take 90 seconds, and sometimes it fails.

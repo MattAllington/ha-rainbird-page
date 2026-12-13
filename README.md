@@ -66,6 +66,18 @@ Copy the `custom_components/rainbird_page` folder into your Home Assistant `conf
 | "Not available" under Coming up | Your controller doesn't share its programs with Home Assistant. Zones, start and stop still work. Newer Home Assistant versions read more controllers, including ST8x models. |
 | Watering won't start | The controller is busy. Wait a few seconds and tap again. |
 
+## Two sites on one page (optional)
+
+If you water at two places (a house and a holiday house, say), you can put both on one page. Install Rain Bird Page on **both** Home Assistants, then on each one choose **Configure** on Rain Bird Page and fill in:
+
+- **Name of this site**, for example `Home`
+- **Name of the other site**, for example `Shack`
+- **Address of the other site's Home Assistant**, for example `http://100.64.0.2:8123`. This must be an address your Home Assistant can reach, such as a home network address, or a Tailscale address if the two homes are connected with [Tailscale](https://tailscale.com/).
+
+The page then shows a tab for each site. Your Home Assistant calls the other one for you, so the phone or tablet you use needs no VPN and nobody logs in. Do the same on the other site so it works both ways.
+
+Nothing else changes. The other site still only answers requests that come from its own home network or Tailscale, so the page is never open to the internet, and each site only ever calls the one address you gave it. Leave the address blank to go back to one site.
+
 ## Things to know
 
 - Starting a zone **cuts short whatever is already watering** (the controller only runs one zone at a time).

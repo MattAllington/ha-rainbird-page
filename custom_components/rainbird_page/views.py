@@ -13,7 +13,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.network import is_cloud_connection
 
-from .const import API_BASE, DOMAIN, PAGE_URL
+from .const import API_BASE, DOMAIN, MAX_MINUTES, PAGE_URL, SITE_LINK, SITE_LOCAL
+from .relay import RelayError, relay_post, relay_status
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -111,8 +112,21 @@ class RainbirdStatusView(_RainbirdView):
     async def get(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_read(request)) is not None:
             return bad
+        page = self._page()
+        site = request.query.get("site", SITE_LOCAL)
+        if site == SITE_LINK:
+            if not page.link_url:
+                return self.json({"error": "no other site is linked"}, HTTPStatus.BAD_REQUEST)
+            try:
+                data = await relay_status(self.hass, page.link_url)
+            except RelayError as err:
+                return self.json({"error": str(err), "sites": page.sites, "site": SITE_LINK}, HTTPStatus.BAD_GATEWAY)
+            data.update(title=page.link_name, sites=page.sites, site=SITE_LINK)
+            return self.json(data)
+        if site != SITE_LOCAL:
+            return self.json({"error": "unknown site"}, HTTPStatus.BAD_REQUEST)
         try:
-            return self.json(await self._page().async_status())
+            return self.json(await page.async_status())
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Rain Bird page status failed")
             return self.json({"error": "could not read Home Assistant"}, HTTPStatus.BAD_GATEWAY)
@@ -127,10 +141,23 @@ class RainbirdWaterView(_RainbirdView):
     async def post(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_write(request)) is not None:
             return bad
+        page = self._page()
         try:
             data = await request.json()
             zone, minutes = int(data["zone"]), int(data["minutes"])
-            await self._page().async_water(zone, minutes)
+            site = data.get("site", SITE_LOCAL)
+            if site == SITE_LINK:
+                if not page.link_url:
+                    return self.json({"ok": False, "error": "no other site is linked"}, HTTPStatus.BAD_REQUEST)
+                if not 0 <= zone < 64 or not 1 <= minutes <= MAX_MINUTES:
+                    raise ValueError
+                await relay_post(self.hass, page.link_url, "/water", {"zone": zone, "minutes": minutes})
+                return self.json({"ok": True})
+            if site != SITE_LOCAL:
+                raise ValueError
+            await page.async_water(zone, minutes)
+        except RelayError as err:
+            return self.json({"ok": False, "error": str(err)}, HTTPStatus.BAD_GATEWAY)
         except HomeAssistantError as err:
             _LOGGER.warning("Rain Bird page: start refused: %s", err)
             return self.json(
@@ -151,8 +178,22 @@ class RainbirdStopView(_RainbirdView):
     async def post(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_write(request)) is not None:
             return bad
+        page = self._page()
         try:
-            await self._page().async_stop()
+            try:
+                site = (await request.json()).get("site", SITE_LOCAL)
+            except (ValueError, AttributeError):
+                site = SITE_LOCAL
+            if site == SITE_LINK:
+                if not page.link_url:
+                    return self.json({"ok": False, "error": "no other site is linked"}, HTTPStatus.BAD_REQUEST)
+                await relay_post(self.hass, page.link_url, "/stop")
+                return self.json({"ok": True})
+            if site != SITE_LOCAL:
+                return self.json({"ok": False, "error": "bad request"}, HTTPStatus.BAD_REQUEST)
+            await page.async_stop()
+        except RelayError as err:
+            return self.json({"ok": False, "error": str(err)}, HTTPStatus.BAD_GATEWAY)
         except HomeAssistantError as err:
             _LOGGER.warning("Rain Bird page: stop refused: %s", err)
             return self.json(

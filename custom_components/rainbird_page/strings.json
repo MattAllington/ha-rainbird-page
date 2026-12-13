@@ -3,23 +3,34 @@
     "step": {
       "user": {
         "title": "Rain Bird Page",
-        "description": "Adds a simple page for starting and stopping your Rain Bird zones, with no login, for your home network only. It is served at /rainbird on this Home Assistant. Anyone on your home network can use it.",
+        "description": "Adds a simple page for starting and stopping your Rain Bird zones, with no login, for your home network only. It is served at /rainbird on this Home Assistant. Anyone on your home network can use it.\n\nTo control a second site from the same page, install Rain Bird Page there too, then enter its name and address here, for example http://100.64.0.2:8123 (a Tailscale or home network address that this Home Assistant can reach). Leave both blank for one site.",
         "data": {
-          "title": "Page title"
+          "title": "Name of this site (shown on its tab)",
+          "link_name": "Name of the other site (optional)",
+          "link_url": "Address of the other site's Home Assistant (optional)"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Rain Bird Page is already set up."
+    },
+    "error": {
+      "invalid_url": "Enter a web address like http://100.64.0.2:8123"
     }
   },
   "options": {
     "step": {
       "init": {
         "data": {
-          "title": "Page title"
-        }
+          "title": "Name of this site (shown on its tab)",
+          "link_name": "Name of the other site (optional)",
+          "link_url": "Address of the other site's Home Assistant (optional)"
+        },
+        "description": "Leave the other site's address blank to show only this site."
       }
+    },
+    "error": {
+      "invalid_url": "Enter a web address like http://100.64.0.2:8123"
     }
   }
 }

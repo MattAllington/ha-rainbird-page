@@ -15,7 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import schedule
-from .const import CACHE_SECONDS, CONF_TITLE, DEFAULT_TITLE, MAX_MINUTES
+from .const import CACHE_SECONDS, CONF_LINK_NAME, CONF_LINK_URL, CONF_TITLE, DEFAULT_TITLE, MAX_MINUTES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +33,22 @@ class RainbirdPage:
         return self.entry.options.get(
             CONF_TITLE, self.entry.data.get(CONF_TITLE, DEFAULT_TITLE)
         )
+
+    def _setting(self, key: str, default: str = "") -> str:
+        return self.entry.options.get(key, self.entry.data.get(key, default)) or default
+
+    @property
+    def link_url(self) -> str:
+        """Address of the other site's Home Assistant, or '' when none is linked."""
+        return self._setting(CONF_LINK_URL)
+
+    @property
+    def link_name(self) -> str:
+        return self._setting(CONF_LINK_NAME, "Other site") if self.link_url else ""
+
+    @property
+    def sites(self) -> list[str]:
+        return [self.title] + ([self.link_name] if self.link_url else [])
 
     # ---- finding the Rain Bird entities ----
     def _registry_entries(self, domain: str) -> list[er.RegistryEntry]:
@@ -145,6 +161,8 @@ class RainbirdPage:
             "programs_note": "",
             "upcoming": [],
             "updated": dt_util.now().strftime("%H:%M:%S"),
+            "sites": self.sites,
+            "site": "local",
         }
         schedule.overlay(out, await self._calendar_data(now, tz), now, tz)
         return out

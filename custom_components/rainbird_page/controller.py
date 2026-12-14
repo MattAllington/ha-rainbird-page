@@ -76,8 +76,8 @@ class RainbirdPage:
         return [(z, eid, schedule.zone_name(friendly, z)) for z, eid, friendly in found]
 
     def zones(self) -> list[tuple[str, str]]:
-        """(entity_id, name) for each zone switch, in zone order."""
-        return [(eid, name) for _, eid, name in self._zone_table()]
+        """(entity_id, name) for each zone switch in use, in zone order (stations labelled Unused are left out)."""
+        return [(eid, name) for _, eid, name in self._zone_table() if not schedule.is_unused(name)]
 
     def _entity(self, domain: str, translation_key: str | None = None) -> str | None:
         for entry in self._registry_entries(domain):

@@ -68,3 +68,10 @@ def test_empty_calendar_shows_no_schedule():
 def test_zone_name():
     assert s.zone_name("Rain Bird Back Lawn Sprinkler", 2) == "Back Lawn"
     assert s.zone_name("", 4) == "Zone 4"
+
+
+def test_is_unused():
+    assert s.is_unused("Zone 7 (Unused)")
+    assert s.is_unused("zone 8 (unused) ")
+    assert not s.is_unused("Herb Garden")
+    assert not s.is_unused("")

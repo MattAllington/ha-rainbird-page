@@ -128,6 +128,11 @@ def zone_name(friendly_name, zone):
     return re.sub(r"\s+Sprinkler$", "", name) or "Zone %s" % zone
 
 
+def is_unused(name):
+    """The Rain Bird app labels a station nobody wired 'Zone 7 (Unused)'; the page leaves those out."""
+    return bool(re.search(r"\(unused\)\s*$", name or "", re.I))
+
+
 def overlay(out, data, now, tz):
     """Put what the calendar says into the page data. A calendar with nothing in it (some controllers expose
     none) shows no schedule instead of seven empty days."""

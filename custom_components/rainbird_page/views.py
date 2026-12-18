@@ -1,4 +1,7 @@
-"""The web page and its three endpoints. No login, home network only (see is_local_request)."""
+"""The web page and its three endpoints.
+
+No Home Assistant login, home network only (see is_local_request), with an optional passcode.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.network import is_cloud_connection
 
 from .const import API_BASE, DOMAIN, PAGE_URL
+from .passcode import LOCKED, OK, WRONG
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,6 +77,26 @@ class _RainbirdView(HomeAssistantView):
             return self.json({"error": "home network only"}, HTTPStatus.FORBIDDEN)
         return None
 
+    def _refuse_passcode(self, request: web.Request) -> web.Response | None:
+        """Everything except the empty page itself needs the passcode, when one is set."""
+        page = self._page()
+        result = page.guard.check(
+            page.passcode, request.headers.get("X-Rainbird-Passcode"), request.remote or ""
+        )
+        if result == OK:
+            return None
+        if result == LOCKED:
+            return self.json(
+                {"ok": False, "error": "too many wrong passcodes, wait 5 minutes"},
+                HTTPStatus.TOO_MANY_REQUESTS,
+            )
+        if result == WRONG:
+            _LOGGER.warning("Rain Bird page: wrong passcode from %s", request.remote)
+        return self.json(
+            {"ok": False, "error": "wrong passcode" if result == WRONG else "passcode needed"},
+            HTTPStatus.UNAUTHORIZED,
+        )
+
     def _refuse_write(self, request: web.Request) -> web.Response | None:
         """Reads checks plus: a custom header, and if the browser sends an Origin it must be this same address,
         so another website open on a phone cannot make the page do things."""
@@ -111,6 +135,8 @@ class RainbirdStatusView(_RainbirdView):
     async def get(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_read(request)) is not None:
             return bad
+        if (bad := self._refuse_passcode(request)) is not None:
+            return bad
         try:
             return self.json(await self._page().async_status())
         except Exception:  # noqa: BLE001
@@ -126,6 +152,8 @@ class RainbirdWaterView(_RainbirdView):
 
     async def post(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_write(request)) is not None:
+            return bad
+        if (bad := self._refuse_passcode(request)) is not None:
             return bad
         try:
             data = await request.json()
@@ -150,6 +178,8 @@ class RainbirdStopView(_RainbirdView):
 
     async def post(self, request: web.Request) -> web.Response:
         if (bad := self._refuse_write(request)) is not None:
+            return bad
+        if (bad := self._refuse_passcode(request)) is not None:
             return bad
         try:
             await self._page().async_stop()

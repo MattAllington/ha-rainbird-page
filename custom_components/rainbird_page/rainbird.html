@@ -31,11 +31,21 @@
   .item.done { color:var(--muted); text-decoration:line-through; }
   .foot { color:var(--muted); font-size:.85rem; margin-top:22px; }
   .err { color:var(--red); font-weight:600; }
+  [hidden] { display:none !important; }
+  #lock input { width:100%; padding:12px; font-size:1.1rem; border:1px solid var(--line); border-radius:10px; }
+  #lock button { display:block; width:100%; margin-top:10px; padding:12px; font-size:1rem; color:#fff; background:var(--blue); border:0; border-radius:10px; }
 </style>
 </head>
 <body>
 <main>
   <h1 id="title">Rain Bird</h1>
+  <form id="lock" class="card" hidden>
+    <p><label for="code">Passcode</label></p>
+    <input id="code" type="password" autocomplete="current-password">
+    <button>Open</button>
+    <p id="lockmsg" class="err"></p>
+  </form>
+  <div id="app">
   <div id="banner" class="banner">Loading…</div>
   <button id="stop" class="stop">STOP ALL WATERING</button>
   <div id="msg" class="err"></div>
@@ -47,6 +57,7 @@
   <h2>Coming up</h2>
   <div class="card" id="upcoming"></div>
   <div class="foot" id="foot"></div>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -55,10 +66,40 @@ let busy = false, built = false, names = [];
 
 function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
 
+// The passcode is remembered on this device. Private browsing may refuse storage, so it is also held in memory.
+const KEY = 'rainbirdPasscode';
+let code = '';
+try { code = localStorage.getItem(KEY) || ''; } catch (e) {}
+
+function remember(value) {
+  code = value;
+  try { value ? localStorage.setItem(KEY, value) : localStorage.removeItem(KEY); } catch (e) {}
+}
+
+function headers(extra) {
+  const h = Object.assign({}, extra);
+  if (code) h['X-Rainbird-Passcode'] = encodeURIComponent(code);
+  return h;
+}
+
+function showLock(message) {
+  $('lockmsg').textContent = message === 'passcode needed' ? '' : message;
+  $('lock').hidden = false; $('app').hidden = true;
+}
+
+// 401: forget the refused passcode so polling does not keep trying it. 429: locked out, keep it and wait.
+function refused(status, message) {
+  if (status !== 401 && status !== 429) return false;
+  if (status === 401) remember('');
+  showLock(message);
+  return true;
+}
+
 async function post(path, body) {
   const r = await fetch('/api/rainbird_page/' + path, { method: 'POST', body: JSON.stringify(body || {}),
-    headers: { 'X-Rainbird-Page': '1', 'Content-Type': 'application/json' } });
+    headers: headers({ 'X-Rainbird-Page': '1', 'Content-Type': 'application/json' }) });
   const j = await r.json().catch(() => ({}));
+  if (refused(r.status, j.error)) return;
   if (!r.ok || !j.ok) throw new Error(j.error || 'failed');
 }
 
@@ -118,13 +159,17 @@ function render(d) {
 
 async function load() {
   try {
-    const r = await fetch('/api/rainbird_page/status', { cache: 'no-store' });
+    const r = await fetch('/api/rainbird_page/status', { cache: 'no-store', headers: headers() });
+    if (refused(r.status, (await r.clone().json().catch(() => ({}))).error)) return;
     if (!r.ok) throw new Error();
-    render(await r.json());
+    const data = await r.json();
+    $('lock').hidden = true; $('app').hidden = false;
+    render(data);
   } catch (e) { $('banner').textContent = 'Cannot reach the Rain Bird page service. Retrying…'; $('banner').className = 'banner'; }
 }
 
 $('stop').onclick = () => act(() => post('stop'));
+$('lock').onsubmit = e => { e.preventDefault(); remember($('code').value.trim()); $('code').value = ''; load(); };
 load();
 setInterval(() => { if (!document.hidden && !busy) load(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

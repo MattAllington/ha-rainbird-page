@@ -15,7 +15,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import schedule
-from .const import CACHE_SECONDS, CONF_TITLE, DEFAULT_TITLE, MAX_MINUTES
+from .const import CACHE_SECONDS, CONF_PASSCODE, CONF_TITLE, DEFAULT_TITLE, MAX_MINUTES
+from .passcode import PasscodeGuard
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,11 +28,19 @@ class RainbirdPage:
         self.hass = hass
         self.entry = entry
         self._cache: tuple[float, dict | None] = (0.0, None)
+        self.guard = PasscodeGuard()
 
     @property
     def title(self) -> str:
         return self.entry.options.get(
             CONF_TITLE, self.entry.data.get(CONF_TITLE, DEFAULT_TITLE)
+        )
+
+    @property
+    def passcode(self) -> str:
+        """Empty means no passcode."""
+        return self.entry.options.get(
+            CONF_PASSCODE, self.entry.data.get(CONF_PASSCODE, "")
         )
 
     # ---- finding the Rain Bird entities ----

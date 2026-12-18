@@ -13,9 +13,6 @@
   h2 { font-size:1.05rem; margin:22px 0 8px; }
   .banner { padding:12px 14px; border-radius:10px; font-weight:600; background:#e8f0f3; }
   .banner.on { background:#e3f4e6; color:var(--green); }
-  .tabs { display:flex; gap:8px; margin:0 0 10px; }
-  .tabs button { flex:1; padding:10px 0; font-size:1rem; font-weight:600; color:var(--blue); background:#fff; border:1px solid var(--blue); border-radius:10px; }
-  .tabs button.active { color:#fff; background:var(--blue); }
   .stop { display:block; width:100%; margin:12px 0; padding:18px; font-size:1.2rem; font-weight:700; color:#fff;
           background:var(--red); border:0; border-radius:12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:10px 0; }
@@ -38,7 +35,6 @@
 </head>
 <body>
 <main>
-  <div id="tabs" class="tabs"></div>
   <h1 id="title">Rain Bird</h1>
   <div id="banner" class="banner">Loading…</div>
   <button id="stop" class="stop">STOP ALL WATERING</button>
@@ -55,12 +51,12 @@
 <script>
 const $ = id => document.getElementById(id);
 const MINUTES = [5, 10, 20, 30, 60];
-let busy = false, built = false, names = [], site = localStorage.getItem('rainbirdSite') === 'link' ? 'link' : 'local', siteName = '';
+let busy = false, built = false, names = [];
 
 function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
 
 async function post(path, body) {
-  const r = await fetch('/api/rainbird_page/' + path, { method: 'POST', body: JSON.stringify(Object.assign({ site: site }, body || {})),
+  const r = await fetch('/api/rainbird_page/' + path, { method: 'POST', body: JSON.stringify(body || {}),
     headers: { 'X-Rainbird-Page': '1', 'Content-Type': 'application/json' } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(j.error || 'failed');
@@ -86,7 +82,7 @@ function buildZones(zones) {
     const mins = el('div', undefined, 'mins');
     MINUTES.forEach(m => {
       const b = el('button', m + ' min');
-      b.onclick = () => { if (confirm('Water ' + z.name + ' (' + siteName + ') for ' + m + ' minutes?\n\nThis cuts short anything already watering.')) act(() => post('water', { zone: i, minutes: m })); };
+      b.onclick = () => { if (confirm('Water ' + z.name + ' for ' + m + ' minutes?\n\nThis cuts short anything already watering.')) act(() => post('water', { zone: i, minutes: m })); };
       mins.append(b);
     });
     card.append(head, mins); box.append(card);
@@ -94,21 +90,7 @@ function buildZones(zones) {
   built = true;
 }
 
-function buildTabs(d) {
-  const t = $('tabs'); t.textContent = '';
-  if (d.sites.length < 2) return;
-  d.sites.forEach((n, i) => {
-    const key = i ? 'link' : 'local';
-    const b = el('button', n, key === site ? 'active' : '');
-    b.onclick = () => { site = key; localStorage.setItem('rainbirdSite', key); built = false; $('banner').textContent = 'Loading…'; $('banner').className = 'banner'; load(); };
-    t.append(b);
-  });
-}
-
 function render(d) {
-  siteName = d.title;
-  buildTabs(d);
-  $('stop').textContent = 'STOP ALL WATERING' + (d.sites.length > 1 ? ' – ' + d.title : '');
   $('title').textContent = d.title;
   document.title = d.title;
   if (!built || names.join() !== d.zones.map(z => z.name).join()) { names = d.zones.map(z => z.name); buildZones(d.zones); }
@@ -136,13 +118,10 @@ function render(d) {
 
 async function load() {
   try {
-    const r = await fetch('/api/rainbird_page/status?site=' + site, { cache: 'no-store' });
-    const d = await r.json().catch(() => ({}));
-    if (r.status === 400 && site === 'link') { site = 'local'; localStorage.setItem('rainbirdSite', 'local'); built = false; return load(); }
-    if (d.sites) { buildTabs(d); }
-    if (!r.ok) throw new Error(d.error || '');
-    render(d);
-  } catch (e) { $('banner').textContent = 'Cannot reach ' + (site === 'link' ? 'the other site' : 'the Rain Bird page service') + (e.message ? ': ' + e.message : '') + '. Retrying…'; $('banner').className = 'banner'; }
+    const r = await fetch('/api/rainbird_page/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    render(await r.json());
+  } catch (e) { $('banner').textContent = 'Cannot reach the Rain Bird page service. Retrying…'; $('banner').className = 'banner'; }
 }
 
 $('stop').onclick = () => act(() => post('stop'));

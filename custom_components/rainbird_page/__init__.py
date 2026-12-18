@@ -1,4 +1,4 @@
-"""Rain Bird Page: a web page, without a Home Assistant login, for starting and stopping your Rain Bird zones."""
+"""Rain Bird Page: a passcode-protected web page for starting and stopping your Rain Bird zones."""
 
 from __future__ import annotations
 

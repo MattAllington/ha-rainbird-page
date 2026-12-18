@@ -13,7 +13,7 @@ The Rain Bird app is very slow to open. Every time you open it, it first downloa
 
 ## Why you'd want it
 
-- **Anyone in the house can use it.** Partners, kids, house-sitters and guests don't need a Home Assistant account. Open the page, tap a zone, tap a time. If you want to limit who can, set a passcode.
+- **Anyone in the house can use it.** Partners, kids, house-sitters and guests don't need a Home Assistant account. Open the page, tap a zone, tap a time. All they need is the passcode.
 - **Water the garden in two taps.** Pots looking dry? Tap the zone, tap 10 min. No waiting for the next program and no waiting for the Rain Bird app to sync.
 - **A big red STOP button.** Sprinkler on the neighbour's car or the path? One tap stops all watering.
 - **See what's happening at a glance.** What's running now, whether a rain delay is set, whether the rain sensor is wet.
@@ -34,23 +34,17 @@ The Rain Bird app is very slow to open. Every time you open it, it first downloa
 
 It never changes your programs. Do that in the Rain Bird app as usual.
 
-> ## Home network only, with an optional passcode
-> The page does not use a Home Assistant login. To keep it from being reachable from outside, it **refuses** every request that comes from the internet: Home Assistant Cloud (Nabu Casa) remote access, anything arriving through a reverse proxy, and any non-home address. It answers only to your home network (and Tailscale).
-> **Without a passcode, anyone on your Wi-Fi can start and stop your sprinklers.** If you share your network with people you don't trust, such as guests, set one.
+> ## Home network only, with a passcode
+> The page is protected by a passcode that you choose, and it **refuses** every request that comes from the internet: Home Assistant Cloud (Nabu Casa) remote access, anything arriving through a reverse proxy, and any non-home address. It answers only to your home network (and Tailscale).
 > It can only start the zones of your Rain Bird, for 1 to 60 minutes at a time, and cannot do anything else in Home Assistant.
 
 ## The passcode
 
-It is off until you set it. Set it when you add the integration, or later under **Settings → Devices & services → Rain Bird Page → Configure**.
-
-- Use at least 4 characters. Longer is harder to guess.
-- Each phone or tablet asks for it once, then remembers it.
-- With a passcode set, nothing is shown, started or stopped without it.
+- You choose it when you add the integration (at least 4 characters). Change it under **Settings → Devices & services → Rain Bird Page → Configure**.
+- Each phone or tablet asks for it once, then remembers it. If you change it, they ask again.
 - Five wrong tries lock that device out for 5 minutes. Fifty wrong tries from all devices together lock everyone out for 5 minutes.
-- If you change it, every device asks again.
-- To remove it, clear the box and select **Submit**.
-
-**What it does not do:** it is not as strong as a Home Assistant login. The page is served over plain `http`, so someone with the skills to watch traffic on your network could read the passcode. Don't reuse an important password or PIN.
+- It is not as strong as a Home Assistant login: the page is served over plain `http`, so don't reuse an important password or PIN.
+- It can be switched off under **Configure → Advanced**. Anyone on your network can then use the page.
 
 ## What you need
 
@@ -62,7 +56,7 @@ It is off until you set it. Set it when you add the integration, or later under 
 1. In Home Assistant go to **Settings → Marketplace**. If you haven't yet, accept the Marketplace warning and connect GitHub when asked.
 2. Select **Add from link** (top right), enter `MattAllington/ha-rainbird-page`, and select **Add**. Once Rain Bird Page appears in the Marketplace catalog you can just search for it instead.
 3. Open **Rain Bird Page** and select **Install**.
-4. Go to **Settings → Devices & services → Add integration**, choose **Rain Bird Page**, give the page a title and a passcode if you like, and select **Submit**.
+4. Go to **Settings → Devices & services → Add integration**, choose **Rain Bird Page**, choose a passcode, and select **Submit**.
 5. Open the page: `http://<your Home Assistant address>:8123/rainbird`, for example `http://homeassistant.local:8123/rainbird`.
 
 Bookmark it, or on an iPhone or iPad tap **Share → Add to Home Screen**, on Android **⋮ → Add to Home screen**.
@@ -76,6 +70,7 @@ Copy the `custom_components/rainbird_page` folder into your Home Assistant `conf
 | "Home network only" / 403 | You are not on your home network, or you are going through Nabu Casa, a reverse proxy or a VPN that doesn't use a home address. Use the page on your home Wi-Fi. |
 | Asks for a passcode you don't know | Whoever runs Home Assistant can see or change it under Settings → Devices & services → Rain Bird Page → Configure. |
 | "Too many wrong passcodes" | Wait 5 minutes and try again. Restarting Home Assistant also clears it. |
+| "Set a passcode in Home Assistant" | Settings → Devices & services → Rain Bird Page → Configure, enter a passcode. |
 | Page not found | Check Settings → Devices & services shows Rain Bird Page, and that the address ends with `/rainbird` (not `/rainbird/`). |
 | No zones listed | The Rain Bird integration must be set up and show its zone switches. |
 | "Not available" under Coming up | Your controller doesn't share its programs with Home Assistant. Zones, start and stop still work. Newer Home Assistant versions read more controllers, including ST8x models. |

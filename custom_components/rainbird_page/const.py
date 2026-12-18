@@ -3,6 +3,8 @@
 DOMAIN = "rainbird_page"
 CONF_TITLE = "title"
 CONF_PASSCODE = "passcode"
+CONF_REQUIRE_PASSCODE = "require_passcode"
+SECTION_ADVANCED = "advanced"
 MIN_PASSCODE = 4
 DEFAULT_TITLE = "Rain Bird"
 PAGE_URL = "/rainbird"

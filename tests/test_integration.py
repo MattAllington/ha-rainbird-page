@@ -41,7 +41,7 @@ def _make_rainbird_entities(hass: HomeAssistant) -> None:
 @pytest.fixture
 async def setup(hass: HomeAssistant):
     _make_rainbird_entities(hass)
-    entry = MockConfigEntry(domain=DOMAIN, data={"title": "My Sprinklers"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"title": "My Sprinklers"}, options={"require_passcode": False})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -179,21 +179,22 @@ async def test_unloading_stops_the_endpoints(hass, hass_client_no_auth, setup):
 async def test_config_flow_adds_once(hass):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "form"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"title": "Garden"})
-    assert result["type"] == "create_entry" and result["data"] == {"title": "Garden"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"title": "Garden", "passcode": "1234"})
+    assert result["type"] == "create_entry" and result["data"] == {"title": "Garden", "passcode": "1234"}
     again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert again["type"] == "abort" and again["reason"] == "single_instance_allowed"
 
 
 async def test_title_can_be_changed_in_options(hass, hass_client_no_auth, setup):
     result = await hass.config_entries.options.async_init(setup.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"title": "Renamed"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"title": "Renamed", "advanced": {"require_passcode": False}})
     assert result["type"] == "create_entry"
     client = await hass_client_no_auth()
     assert (await (await client.get("/api/rainbird_page/status")).json())["title"] == "Renamed"
 
 
-# ---- the optional passcode -------------------------------------------------------------------------------------
+# ---- the passcode -------------------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -256,25 +257,41 @@ async def test_passcode_does_not_replace_the_home_network_check(hass, hass_clien
         assert (await client.get("/api/rainbird_page/status", headers=_code("tap 42"))).status == 403
 
 
-async def test_passcode_can_be_set_changed_and_removed(hass, hass_client_no_auth, setup):
+async def test_passcode_can_be_changed_and_switched_off(hass, hass_client_no_auth, locked):
     client = await hass_client_no_auth()
 
-    async def configure(**values):
-        result = await hass.config_entries.options.async_init(setup.entry_id)
-        return await hass.config_entries.options.async_configure(result["flow_id"], {"title": "A", **values})
+    async def configure(require=True, **values):
+        result = await hass.config_entries.options.async_init(locked.entry_id)
+        return await hass.config_entries.options.async_configure(
+            result["flow_id"], {"title": "A", "advanced": {"require_passcode": require}, **values})
 
-    short = await configure(passcode="12")
-    assert short["type"] == "form" and short["errors"] == {"passcode": "passcode_short"}
-    await configure(passcode="1234")
-    assert (await client.get("/api/rainbird_page/status")).status == 401
-    assert (await client.get("/api/rainbird_page/status", headers=_code("1234"))).status == 200
-    await configure()  # box cleared
+    assert (await configure(passcode="12"))["errors"] == {"passcode": "passcode_short"}
+    assert (await configure())["errors"] == {"passcode": "passcode_needed"}
+    await configure(passcode="5678")
+    assert (await client.get("/api/rainbird_page/status", headers=_code("tap 42"))).status == 401
+    assert (await client.get("/api/rainbird_page/status", headers=_code("5678"))).status == 200
+    await configure(require=False, passcode="5678")
     assert (await client.get("/api/rainbird_page/status")).status == 200
 
 
-async def test_config_flow_with_a_passcode(hass):
+async def test_on_by_default_and_closed_until_a_passcode_is_set(hass, hass_client_no_auth):
+    _make_rainbird_entities(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={"title": "Old install"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls = async_mock_service(hass, "rainbird", "start_irrigation")
+    client = await hass_client_no_auth()
+    resp = await client.get("/api/rainbird_page/status")
+    assert resp.status == 409 and "Set a passcode" in (await resp.json())["error"]
+    resp = await client.post("/api/rainbird_page/water", json={"zone": 0, "minutes": 5}, headers=HEADERS)
+    assert resp.status == 409 and calls == []
+
+
+async def test_adding_needs_a_passcode(hass):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    bad = await hass.config_entries.flow.async_configure(result["flow_id"], {"title": "G", "passcode": "1"})
-    assert bad["errors"] == {"passcode": "passcode_short"}
-    ok = await hass.config_entries.flow.async_configure(bad["flow_id"], {"title": "G", "passcode": "1234"})
+    for value, error in (({}, "passcode_needed"), ({"passcode": "1"}, "passcode_short")):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"title": "G", **value})
+        assert result["errors"] == {"passcode": error}
+    ok = await hass.config_entries.flow.async_configure(result["flow_id"], {"title": "G", "passcode": "1234"})
     assert ok["data"] == {"title": "G", "passcode": "1234"}

@@ -1,6 +1,6 @@
 """The web page and its three endpoints.
 
-No Home Assistant login, home network only (see is_local_request), with an optional passcode.
+Home network only (see is_local_request) and protected by a passcode, not a Home Assistant login.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def is_local_request(hass: HomeAssistant, request: web.Request) -> bool:
     """True only for a direct request from this home network (or loopback, or Tailscale).
 
     Refused: Home Assistant Cloud remote access, anything that came through a reverse proxy
-    (forwarded headers), and any public address. The page has no password, so this is what keeps it off the internet.
+    (forwarded headers), and any public address. There is no Home Assistant login, so this is what keeps it off the internet.
     """
     if is_cloud_connection(hass):
         return False
@@ -78,8 +78,19 @@ class _RainbirdView(HomeAssistantView):
         return None
 
     def _refuse_passcode(self, request: web.Request) -> web.Response | None:
-        """Everything except the empty page itself needs the passcode, when one is set."""
+        """Everything except the empty page itself needs the passcode, unless that is turned off."""
         page = self._page()
+        if not page.passcode_required:
+            return None
+        if not page.passcode:
+            # Nothing is open until a passcode exists (for example after updating from an older version).
+            return self.json(
+                {
+                    "ok": False,
+                    "error": "Set a passcode in Home Assistant: Settings, Devices & services, Rain Bird Page, Configure.",
+                },
+                HTTPStatus.CONFLICT,
+            )
         result = page.guard.check(
             page.passcode, request.headers.get("X-Rainbird-Passcode"), request.remote or ""
         )

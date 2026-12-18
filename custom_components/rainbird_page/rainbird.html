@@ -161,6 +161,7 @@ async function load() {
   try {
     const r = await fetch('/api/rainbird_page/status', { cache: 'no-store', headers: headers() });
     if (refused(r.status, (await r.clone().json().catch(() => ({}))).error)) return;
+    if (r.status === 409) { $('banner').textContent = (await r.json()).error; return; }
     if (!r.ok) throw new Error();
     const data = await r.json();
     $('lock').hidden = true; $('app').hidden = false;

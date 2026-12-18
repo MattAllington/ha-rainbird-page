@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Rain Bird Page",
-        "description": "Adds a simple page for starting and stopping your Rain Bird zones, for your home network only. It is served at /rainbird on this Home Assistant and needs no Home Assistant login. Without a passcode, anyone on your home network can use it.",
+        "description": "Adds a page at /rainbird for starting and stopping your Rain Bird zones from your home network. Choose a passcode; each phone or tablet asks for it once.",
         "data": {
           "title": "Page title",
-          "passcode": "Passcode (optional)"
+          "passcode": "Passcode"
         },
         "data_description": {
-          "passcode": "At least 4 characters. Each phone or tablet asks for it once. Leave blank for no passcode."
+          "passcode": "At least 4 characters."
         }
       }
     },
@@ -17,7 +17,8 @@
       "single_instance_allowed": "Rain Bird Page is already set up."
     },
     "error": {
-      "passcode_short": "Use at least 4 characters, or leave it blank."
+      "passcode_short": "Use at least 4 characters.",
+      "passcode_needed": "Enter a passcode."
     }
   },
   "options": {
@@ -25,15 +26,24 @@
       "init": {
         "data": {
           "title": "Page title",
-          "passcode": "Passcode (optional)"
+          "passcode": "Passcode"
         },
         "data_description": {
-          "passcode": "At least 4 characters. Each phone or tablet asks for it once. Leave blank for no passcode."
+          "passcode": "At least 4 characters."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "require_passcode": "Require the passcode"
+            }
+          }
         }
       }
     },
     "error": {
-      "passcode_short": "Use at least 4 characters, or leave it blank."
+      "passcode_short": "Use at least 4 characters.",
+      "passcode_needed": "Enter a passcode."
     }
   }
 }
